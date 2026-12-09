@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google-authenticated manager profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "updatedAt"]
+    },
+    "CareerSave": {
+      "title": "CareerSave",
+      "description": "Primary career save metadata, competitions, trophies, and manager state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "managerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userClubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "activeLeagueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasonLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "currentMatchday": {
+          "type": "integer"
+        },
+        "totalMatchdays": {
+          "type": "integer"
+        },
+        "trainingFocus": {
+          "type": "string",
+          "enum": ["equilibrado", "ataque", "defensa", "posesion", "fisico", "recuperacion"]
+        },
+        "trainedThisWeek": {
+          "type": "boolean"
+        },
+        "unreadNewsCount": {
+          "type": "integer"
+        },
+        "leagues": {
+          "type": "array"
+        },
+        "ucl": {
+          "type": "object"
+        },
+        "uel": {
+          "type": "object"
+        },
+        "uecl": {
+          "type": "object"
+        },
+        "cups": {
+          "type": "object"
+        },
+        "trophyCabinet": {
+          "type": "array"
+        },
+        "awardHistory": {
+          "type": "array"
+        },
+        "pendingBallonDor": {
+          "type": "object"
+        },
+        "incomingOffers": {
+          "type": "array"
+        },
+        "managerOffers": {
+          "type": "array"
+        },
+        "managerProfile": {
+          "type": "object"
+        },
+        "news": {
+          "type": "array"
+        },
+        "liveMatch": {
+          "type": "object"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "managerName",
+        "userClubId",
+        "activeLeagueId",
+        "season",
+        "seasonLabel",
+        "currentMatchday",
+        "totalMatchdays",
+        "chunkCount",
+        "updatedAt"
+      ]
+    },
+    "SaveChunk": {
+      "title": "SaveChunk",
+      "description": "Bounded native chunk storing club, player, or fixture records under 1MB.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["clubs", "players", "fixtures"]
+        },
+        "index": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "kind", "index", "items", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only Google user profile."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": { "$ref": "#/entities/CareerSave" },
+      "description": "User's saved career metadata, competitions, trophies, manager record, and optional live match snapshot."
+    },
+    "/users/{userId}/saves/{saveId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/SaveChunk" },
+      "description": "Bounded data chunks for clubs, players, and fixtures belonging to the career save."
+    }
+  }
+}

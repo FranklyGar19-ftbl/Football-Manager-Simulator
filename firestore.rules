@@ -1,0 +1,196 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'managerName', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('managerName' in data) || (data.managerName is string && data.managerName.size() >= 1 && data.managerName.size() <= 80))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCareerSave(data) {
+      return data.keys().hasAll([
+          'ownerId', 'managerName', 'userClubId', 'activeLeagueId',
+          'season', 'seasonLabel', 'currentMatchday', 'totalMatchdays',
+          'chunkCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'managerName', 'userClubId', 'activeLeagueId',
+          'season', 'seasonLabel', 'currentMatchday', 'totalMatchdays',
+          'trainingFocus', 'trainedThisWeek', 'unreadNewsCount',
+          'leagues', 'ucl', 'uel', 'uecl', 'cups',
+          'trophyCabinet', 'awardHistory', 'pendingBallonDor',
+          'incomingOffers', 'managerOffers', 'managerProfile',
+          'news', 'liveMatch', 'chunkCount', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.managerName is string
+        && data.managerName.size() >= 1 && data.managerName.size() <= 80
+        && data.userClubId is string
+        && data.userClubId.size() >= 1 && data.userClubId.size() <= 64
+        && data.activeLeagueId is string
+        && data.activeLeagueId.size() >= 1 && data.activeLeagueId.size() <= 64
+        && data.season is int && data.season >= 1 && data.season <= 500
+        && data.seasonLabel is string
+        && data.seasonLabel.size() >= 4 && data.seasonLabel.size() <= 24
+        && data.currentMatchday is int && data.currentMatchday >= 1 && data.currentMatchday <= 100
+        && data.totalMatchdays is int && data.totalMatchdays >= 1 && data.totalMatchdays <= 100
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 40
+        && data.updatedAt == request.time
+        && (!('trainingFocus' in data) || (data.trainingFocus is string && data.trainingFocus in ['equilibrado', 'ataque', 'defensa', 'posesion', 'fisico', 'recuperacion']))
+        && (!('trainedThisWeek' in data) || data.trainedThisWeek is bool)
+        && (!('unreadNewsCount' in data) || (data.unreadNewsCount is int && data.unreadNewsCount >= 0 && data.unreadNewsCount <= 1000))
+        && (!('leagues' in data) || (data.leagues is list && data.leagues.size() <= 20))
+        && (!('ucl' in data) || data.ucl is map)
+        && (!('uel' in data) || data.uel is map)
+        && (!('uecl' in data) || data.uecl is map)
+        && (!('cups' in data) || data.cups is map)
+        && (!('trophyCabinet' in data) || (data.trophyCabinet is list && data.trophyCabinet.size() <= 100))
+        && (!('awardHistory' in data) || (data.awardHistory is list && data.awardHistory.size() <= 150))
+        && (!('pendingBallonDor' in data) || data.pendingBallonDor is map || data.pendingBallonDor == null)
+        && (!('incomingOffers' in data) || (data.incomingOffers is list && data.incomingOffers.size() <= 30))
+        && (!('managerOffers' in data) || (data.managerOffers is list && data.managerOffers.size() <= 20))
+        && (!('managerProfile' in data) || data.managerProfile is map)
+        && (!('news' in data) || (data.news is list && data.news.size() <= 60))
+        && (!('liveMatch' in data) || data.liveMatch is map || data.liveMatch == null);
+    }
+
+    function isValidSaveChunk(data) {
+      return data.keys().hasAll(['ownerId', 'kind', 'index', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'index', 'items', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.kind is string
+        && data.kind in ['clubs', 'players', 'fixtures']
+        && data.index is int && data.index >= 0 && data.index <= 30
+        && data.items is list && data.items.size() <= 450
+        && data.updatedAt == request.time;
+    }
+
+    // 4. User Profile Collection (PII isolated to verified owner only; list disabled)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isEmailVerified()
+        && isValidUserProfile(incoming());
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isEmailVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'managerName', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId) && isEmailVerified();
+
+      // 5. Career Saves Subcollection (Master Gate via parent /users/{userId})
+      match /saves/{saveId} {
+        allow get: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCareerSave(incoming())
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isEmailVerified()
+          && isValidCareerSave(incoming())
+          && incoming().ownerId == existing().ownerId
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'managerName', 'userClubId', 'activeLeagueId',
+            'season', 'seasonLabel', 'currentMatchday', 'totalMatchdays',
+            'trainingFocus', 'trainedThisWeek', 'unreadNewsCount',
+            'leagues', 'ucl', 'uel', 'uecl', 'cups',
+            'trophyCabinet', 'awardHistory', 'pendingBallonDor',
+            'incomingOffers', 'managerOffers', 'managerProfile',
+            'news', 'liveMatch', 'chunkCount', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isEmailVerified();
+
+        // 6. Save Chunks Subcollection (Master Gate + Atomicity via parent save)
+        match /chunks/{chunkId} {
+          allow get: if isValidId(userId)
+            && isValidId(saveId)
+            && isValidId(chunkId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/saves/$(saveId));
+          allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(saveId)
+            && isValidId(chunkId)
+            && isOwner(userId)
+            && isEmailVerified()
+            && isValidSaveChunk(incoming())
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(saveId));
+          allow update: if isValidId(userId)
+            && isValidId(saveId)
+            && isValidId(chunkId)
+            && isOwner(userId)
+            && isEmailVerified()
+            && isValidSaveChunk(incoming())
+            && incoming().ownerId == existing().ownerId
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(saveId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'index', 'items', 'updatedAt']);
+          allow delete: if isValidId(userId)
+            && isValidId(saveId)
+            && isValidId(chunkId)
+            && isOwner(userId)
+            && isEmailVerified();
+        }
+      }
+    }
+  }
+}

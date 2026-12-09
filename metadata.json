@@ -1,0 +1,6 @@
+{
+  "name": "Táctica XI",
+  "description": "Simulador táctico de entrenador de fútbol con ligas reales, estadísticas detalladas de jugadores, pizarra táctica personalizada y motor de partidos 2D en tiempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
